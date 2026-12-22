@@ -62,7 +62,7 @@ void main() {
     expect(find.text('9:34 AM'), findsOneWidget);
   });
 
-  testWidgets('sends trimmed message, clears input, and marks translation unavailable',
+  testWidgets('sends trimmed message, clears input, and translates offline',
       (WidgetTester tester) async {
     await tester.pumpWidget(const MiniChatApp());
 
@@ -80,7 +80,7 @@ void main() {
     final TextField fieldWidget = tester.widget<TextField>(inputField);
     expect(fieldWidget.controller?.text, isEmpty);
 
-    // New message shows right alignment and disabled translation button
+    // New message shows right alignment and active Translate button
     final Finder newBubble = find.ancestor(
       of: find.text('See you soon!'),
       matching: find.byType(ChatBubble),
@@ -90,18 +90,48 @@ void main() {
     );
     expect(newBubbleAlign.alignment, Alignment.centerRight);
 
-    expect(
-      find.descendant(
-        of: newBubble,
-        matching: find.text('Translation unavailable'),
-      ),
-      findsOneWidget,
+    await tester.tap(
+      find.descendant(of: newBubble, matching: find.text('Translate')),
     );
+    await tester.pump();
 
-    final TextButton unavailableButton = tester.widget<TextButton>(
-      find.descendant(of: newBubble, matching: find.byType(TextButton)),
+    expect(find.text('త్వరలో కలుద్దాం!'), findsOneWidget);
+    expect(find.text('Show English'), findsOneWidget);
+
+    // Toggle back to English
+    await tester.tap(find.text('Show English'));
+    await tester.pump();
+    expect(find.text('See you soon!'), findsOneWidget);
+
+    // Exact sample phrase without punctuation ("how are you") translates offline
+    await tester.enterText(inputField, 'how are you');
+    await tester.tap(sendButton);
+    await tester.pumpAndSettle();
+
+    final Finder howAreYouBubble = find.ancestor(
+      of: find.text('how are you'),
+      matching: find.byType(ChatBubble),
     );
-    expect(unavailableButton.onPressed, isNull);
+    await tester.tap(
+      find.descendant(of: howAreYouBubble, matching: find.text('Translate')),
+    );
+    await tester.pump();
+    expect(find.text('మీరు ఎలా ఉన్నారు'), findsOneWidget);
+
+    // Word-by-word offline translation for custom sentence
+    await tester.enterText(inputField, 'I am going home today');
+    await tester.tap(sendButton);
+    await tester.pumpAndSettle();
+
+    final Finder customBubble = find.ancestor(
+      of: find.text('I am going home today'),
+      matching: find.byType(ChatBubble),
+    );
+    await tester.tap(
+      find.descendant(of: customBubble, matching: find.text('Translate')),
+    );
+    await tester.pump();
+    expect(find.text('నేను ఉన్నాను వెళ్తున్నాను ఇల్లు ఈరోజు'), findsOneWidget);
   });
 
   testWidgets('rejects empty and whitespace-only messages',

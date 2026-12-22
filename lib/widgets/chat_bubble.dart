@@ -54,8 +54,6 @@ class ChatBubble extends StatelessWidget {
 
     final Color timestampColor =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final Color disabledColor =
-        isMe ? Colors.white60 : (isDark ? const Color(0xFF64748B) : Colors.grey);
 
     // Keep bubbles from stretching too wide on larger screens.
     final double maxBubbleWidth =
@@ -113,46 +111,27 @@ class ChatBubble extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    // Translate button or disabled unavailable indicator
-                    if (message.hasTranslation)
-                      TextButton.icon(
-                        onPressed: onToggleTranslate,
-                        style: TextButton.styleFrom(
-                          foregroundColor: actionColor,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          minimumSize: const Size(0, 28),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    // Translate button shown on every message (offline English <-> Telugu).
+                    TextButton.icon(
+                      onPressed: onToggleTranslate,
+                      style: TextButton.styleFrom(
+                        foregroundColor: actionColor,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
                         ),
-                        icon: const Icon(Icons.translate, size: 14),
-                        label: Text(
-                          message.isTranslated ? 'Show English' : 'Translate',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      )
-                    else
-                      TextButton.icon(
-                        onPressed: null,
-                        style: TextButton.styleFrom(
-                          disabledForegroundColor: disabledColor,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          minimumSize: const Size(0, 28),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        icon: const Icon(Icons.translate, size: 14),
-                        label: const Text(
-                          'Translation unavailable',
-                          style: TextStyle(fontSize: 12),
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.translate, size: 14),
+                      label: Text(
+                        message.isTranslated ? 'Show English' : 'Translate',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),

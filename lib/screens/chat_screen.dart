@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/chat_message.dart';
+import '../utils/offline_translator.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/chat_header.dart';
 import '../widgets/chat_input.dart';
@@ -90,7 +91,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ChatMessage(
           sender: 'Me',
           englishText: trimmedText,
-          teluguText: null, // No offline translation is invented for new messages.
+          teluguText: OfflineTranslator.toTelugu(trimmedText),
           timestamp: DateTime.now(),
         ),
       );
@@ -104,6 +105,17 @@ class _ChatScreenState extends State<ChatScreen> {
   void _toggleTranslation(int index) {
     final ChatMessage message = _messages[index];
     if (!message.hasTranslation) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+            content: Text(
+              'No offline Telugu match for this word.',
+            ),
+          ),
+        );
       return;
     }
 
