@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 
-/// Top app bar showing Ravi's avatar, chat title, and a light/dark theme toggle.
+/// Top app bar showing Ravi's avatar, chat title, unread badge, and theme toggle.
 class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   const ChatHeader({
     super.key,
     required this.isDarkMode,
+    required this.unreadCount,
+    required this.onMarkAllRead,
     required this.onToggleTheme,
   });
 
   /// Current theme mode flag.
   final bool isDarkMode;
+
+  /// Number of unread incoming messages to show in the app bar badge.
+  final int unreadCount;
+
+  /// Callback triggered when the user taps the unread badge to mark messages read.
+  final VoidCallback onMarkAllRead;
 
   /// Callback triggered when the user taps the theme toggle button.
   final VoidCallback onToggleTheme;
@@ -73,6 +81,35 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
+        if (unreadCount > 0)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Tooltip(
+              message: '$unreadCount unread — tap to mark all read',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: onMarkAllRead,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$unreadCount unread',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         IconButton(
           tooltip: isDarkMode ? 'Switch to light theme' : 'Switch to dark theme',
           onPressed: onToggleTheme,
@@ -81,7 +118,7 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
             color: Colors.white,
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
       ],
     );
   }

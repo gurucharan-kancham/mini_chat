@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:mini_chat/main.dart';
 import 'package:mini_chat/widgets/chat_bubble.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('displays header and all 5 sample messages in order and alignment',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(420, 900);
@@ -70,6 +75,7 @@ void main() {
     final Finder sendButton = find.byIcon(Icons.send);
 
     await tester.enterText(inputField, '   See you soon!   ');
+    await tester.pump();
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
 
@@ -105,6 +111,7 @@ void main() {
 
     // Exact sample phrase without punctuation ("how are you") translates offline
     await tester.enterText(inputField, 'how are you');
+    await tester.pump();
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
 
@@ -120,6 +127,7 @@ void main() {
 
     // Word-by-word offline translation for custom sentence
     await tester.enterText(inputField, 'I am going home today');
+    await tester.pump();
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
 
@@ -154,12 +162,63 @@ void main() {
 
     // Spaces-only message
     await tester.enterText(inputField, '     ');
+    await tester.pump();
+    final IconButton disabledBtn = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.send),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(disabledBtn.onPressed, isNull);
     await tester.tap(sendButton);
     await tester.pump();
     expect(
       tester.widgetList<ChatBubble>(find.byType(ChatBubble)).length,
       initialCount,
     );
+
+    // Valid text enables the Send button
+    await tester.enterText(inputField, 'Hi');
+    await tester.pump();
+    final IconButton enabledBtn = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.send),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(enabledBtn.onPressed, isNotNull);
+  });
+
+  testWidgets('shows unread count in app bar and clears when tapped',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MiniChatApp());
+    await tester.pumpAndSettle();
+
+    // Ravi's 3 initial sample messages are unread.
+    expect(find.text('3 unread'), findsOneWidget);
+
+    await tester.tap(find.text('3 unread'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('3 unread'), findsNothing);
+  });
+
+  testWidgets('persists sent messages across app restarts',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MiniChatApp());
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Saved after restart');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+
+    // Simulate restarting the app with a brand-new widget tree.
+    await tester.pumpWidget(const MiniChatApp(key: ValueKey('restarted')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saved after restart'), findsOneWidget);
+    expect(find.text('3 unread'), findsNothing);
   });
 
   testWidgets('sends message on Enter key and auto-scrolls to newest message',
@@ -248,6 +307,7 @@ void main() {
   testWidgets('renders cleanly on narrow mobile viewports with keyboard open',
       (WidgetTester tester) async {
     for (final Size size in [const Size(360, 740), const Size(320, 640)]) {
+      SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -290,6 +350,7 @@ void main() {
         find.byType(TextField),
         'Superlongmobilemessagewithoutanyoverflowcheck!',
       );
+      await tester.pump();
       await tester.tap(find.byIcon(Icons.send));
       await tester.pumpAndSettle();
 

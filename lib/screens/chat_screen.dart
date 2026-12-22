@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/chat_message.dart';
 import '../utils/offline_translator.dart';
@@ -6,7 +9,7 @@ import '../widgets/chat_bubble.dart';
 import '../widgets/chat_header.dart';
 import '../widgets/chat_input.dart';
 
-/// Main screen that manages chat messages, input handling, scrolling, and translation.
+/// Main screen managing messages, unread count, persistence, scrolling, and translation.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -22,82 +25,152 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  // Controllers for the text input box and the scrollable message list.
+  static const String _storageKey = 'mini_chat_messages';
+
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
-  // All chat messages live in this list inside ChatScreen's state.
-  late final List<ChatMessage> _messages;
+  late List<ChatMessage> _messages;
+
+  /// Count of incoming messages not yet read by the user.
+  int get _unreadCount =>
+      _messages.where((ChatMessage msg) => !msg.isMe && !msg.isRead).length;
 
   @override
   void initState() {
     super.initState();
-    final DateTime now = DateTime.now();
+    // Show sample messages immediately on first frame, then load any saved history.
+    _messages = _buildSampleMessages();
+    _loadMessages();
+  }
 
-    // Initialize the 5 required sample messages in exact order.
-    _messages = [
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Creates the 5 required sample messages; Ravi's 3 messages start as unread.
+  List<ChatMessage> _buildSampleMessages() {
+    final DateTime now = DateTime.now();
+    return [
       ChatMessage(
         sender: 'Ravi',
         englishText: 'Good morning!',
         teluguText: 'శుభోదయం!',
         timestamp: DateTime(now.year, now.month, now.day, 9, 30),
+        isRead: false,
       ),
       ChatMessage(
         sender: 'Me',
         englishText: 'How are you?',
         teluguText: 'మీరు ఎలా ఉన్నారు?',
         timestamp: DateTime(now.year, now.month, now.day, 9, 31),
+        isRead: true,
       ),
       ChatMessage(
         sender: 'Ravi',
         englishText: 'I am fine, thank you.',
         teluguText: 'నేను బాగున్నాను, ధన్యవాదాలు.',
         timestamp: DateTime(now.year, now.month, now.day, 9, 32),
+        isRead: false,
       ),
       ChatMessage(
         sender: 'Ravi',
         englishText: 'Are you coming to the meeting?',
         teluguText: 'మీరు సమావేశానికి వస్తున్నారా?',
         timestamp: DateTime(now.year, now.month, now.day, 9, 33),
+        isRead: false,
       ),
       ChatMessage(
         sender: 'Me',
         englishText: 'Yes, I will be there at 10.',
         teluguText: 'అవును, నేను 10 గంటలకు అక్కడ ఉంటాను.',
         timestamp: DateTime(now.year, now.month, now.day, 9, 34),
+        isRead: true,
       ),
     ];
   }
 
-  @override
-  void dispose() {
-    // Always dispose controllers to prevent memory leaks.
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
+  /// Restores saved chat history from SharedPreferences (localStorage on web).
+  Future<void> _loadMessages() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String? savedJson = prefs.getString(_storageKey);
+      if (savedJson == null || savedJson.isEmpty) {
+        return;
+      }
+
+      final List<dynamic> decoded = jsonDecode(savedJson) as List<dynamic>;
+      final List<ChatMessage> loaded = decoded
+          .map((dynamic item) =>
+              ChatMessage.fromJson(item as Map<String, dynamic>))
+          .toList();
+
+      if (!mounted || loaded.isEmpty) {
+        return;
+      }
+
+      setState(() {
+        _messages = loaded;
+      });
+      _scrollToBottom();
+    } catch (_) {
+      // Fall back silently to the built-in sample messages if storage is unavailable/corrupt.
+    }
   }
 
-  /// Validates input, appends a new message from 'Me', clears input, and scrolls down.
+  /// Saves the current message list as a JSON string in SharedPreferences.
+  Future<void> _saveMessages() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String encoded =
+          jsonEncode(_messages.map((ChatMessage m) => m.toJson()).toList());
+      await prefs.setString(_storageKey, encoded);
+    } catch (_) {
+      // Keep the chat usable even if persistence fails.
+    }
+  }
+
+  /// Marks all messages as read and saves the updated state.
+  void _markAllRead() {
+    if (_unreadCount == 0) {
+      return;
+    }
+
+    setState(() {
+      for (final ChatMessage message in _messages) {
+        message.isRead = true;
+      }
+    });
+    _saveMessages();
+  }
+
+  /// Validates input, marks incoming messages read, appends reply, saves, and scrolls down.
   void _sendMessage() {
     final String trimmedText = _messageController.text.trim();
-
-    // Ignore empty or whitespace-only messages.
     if (trimmedText.isEmpty) {
       return;
     }
 
     setState(() {
+      for (final ChatMessage message in _messages) {
+        message.isRead = true;
+      }
       _messages.add(
         ChatMessage(
           sender: 'Me',
           englishText: trimmedText,
           teluguText: OfflineTranslator.toTelugu(trimmedText),
           timestamp: DateTime.now(),
+          isRead: true,
         ),
       );
     });
 
     _messageController.clear();
+    _saveMessages();
     _scrollToBottom();
   }
 
@@ -122,6 +195,7 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() {
       message.isTranslated = !message.isTranslated;
     });
+    _saveMessages();
   }
 
   /// Smoothly scrolls the ListView to show the newest message.
@@ -144,10 +218,11 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       appBar: ChatHeader(
         isDarkMode: widget.isDarkMode,
+        unreadCount: _unreadCount,
+        onMarkAllRead: _markAllRead,
         onToggleTheme: widget.onToggleTheme,
       ),
       body: Center(
-        // Keeps the layout comfortable on wide web/desktop screens while staying full-width on mobile.
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: Column(

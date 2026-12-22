@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Bottom input bar with a text field and a send button.
+/// Bottom input bar with a text field and a Send button disabled when empty.
 class ChatInput extends StatelessWidget {
   const ChatInput({
     super.key,
@@ -27,6 +27,10 @@ class ChatInput extends StatelessWidget {
         isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
     final Color sendButtonColor =
         isDark ? const Color(0xFF2563EB) : const Color(0xFF1565C0);
+    final Color disabledButtonColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+    final Color disabledIconColor =
+        isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
 
     return Container(
       decoration: BoxDecoration(
@@ -78,14 +82,24 @@ class ChatInput extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Material(
-                color: sendButtonColor,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Send message',
-                  onPressed: onSend,
-                  icon: const Icon(Icons.send, color: Colors.white),
-                ),
+              // Rebuilds only the Send button whenever text changes.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (BuildContext context, TextEditingValue value, _) {
+                  final bool canSend = value.text.trim().isNotEmpty;
+                  return Material(
+                    color: canSend ? sendButtonColor : disabledButtonColor,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'Send message',
+                      onPressed: canSend ? onSend : null,
+                      icon: Icon(
+                        Icons.send,
+                        color: canSend ? Colors.white : disabledIconColor,
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
